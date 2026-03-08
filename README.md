@@ -1,10 +1,47 @@
 # Claude Code macOS Notifications
 
-Native macOS notifications for Claude Code using hooks. Get distinct sounds for permission requests and response completions.
+Native macOS notifications for Claude Code using hooks. Distinct sounds for permission requests and response completions, with click-to-focus support.
+
+## Prerequisites
+
+```bash
+brew install terminal-notifier
+```
 
 ## Setup
 
-Add this to `~/.claude/settings.json`:
+1. Create the notification script at `~/.claude/scripts/notify.sh`:
+
+```bash
+#!/bin/bash
+# Claude Code notification helper
+# Usage: notify.sh <subtitle> <message> <sound>
+
+SUBTITLE="$1"
+MESSAGE="$2"
+SOUND="$3"
+
+if [ "$TERM_PROGRAM" = "vscode" ]; then
+  APP="Cursor"
+elif [ "$TERM_PROGRAM" = "iTerm.app" ]; then
+  APP="iTerm"
+else
+  APP="Terminal"
+fi
+
+terminal-notifier \
+  -title 'Claude Code' \
+  -subtitle "$SUBTITLE" \
+  -message "$MESSAGE" \
+  -sound "$SOUND" \
+  -execute "open -a '$APP'"
+```
+
+```bash
+chmod +x ~/.claude/scripts/notify.sh
+```
+
+2. Add hooks to `~/.claude/settings.json`:
 
 ```json
 {
@@ -15,7 +52,7 @@ Add this to `~/.claude/settings.json`:
         "hooks": [
           {
             "type": "command",
-            "command": "osascript -e 'display notification \"Action required\" with title \"Claude Code\" sound name \"Glass\"'"
+            "command": "bash ~/.claude/scripts/notify.sh 'Permission Required' 'Action required' Glass"
           }
         ]
       }
@@ -26,7 +63,7 @@ Add this to `~/.claude/settings.json`:
         "hooks": [
           {
             "type": "command",
-            "command": "sleep 2 && osascript -e 'display notification \"Response complete\" with title \"Claude Code\" sound name \"Ping\"'"
+            "command": "bash ~/.claude/scripts/notify.sh 'Done' 'Response complete' Ping"
           }
         ]
       }
@@ -42,11 +79,16 @@ Add this to `~/.claude/settings.json`:
 | `PermissionRequest` | Glass | Claude needs you to approve a tool action |
 | `Stop` | Ping | Claude finished responding |
 
-The `Stop` hook has a 2-second delay to avoid colliding with `PermissionRequest` notifications on macOS.
+Clicking a notification brings the correct app (Cursor, iTerm, or Terminal) to the foreground.
+
+## Customization
+
+- Change sounds to any macOS sound name (e.g. `Hero`, `Submarine`, `Tink`)
+- Add more apps to the `if/elif` chain in `notify.sh` (check `$TERM_PROGRAM` value)
+- Hooks hot-reload — no restart needed after editing `settings.json`
 
 ## Notes
 
-- **macOS only** — uses `osascript` for native notifications
-- Hooks hot-reload, no restart needed after editing `settings.json`
-- You can change sounds to any valid macOS sound name (e.g. `Hero`, `Submarine`, `Tink`)
-- The `PermissionRequest` hook is a dedicated event type — do **not** use `Notification` with `permission_prompt` matcher (it won't work)
+- **macOS only** — uses `terminal-notifier` for native notifications
+- `PermissionRequest` is a dedicated hook event — do **not** use `Notification` with `permission_prompt` matcher (it won't work)
+- `terminal-notifier`'s `-activate` flag doesn't work with Electron apps (like Cursor), so we use `-execute "open -a ..."` instead
